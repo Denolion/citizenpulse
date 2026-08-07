@@ -153,19 +153,42 @@ const [role, setRole] = useState<string | null>(null);
 
        {/* Desktop auth buttons */}
 <div className="ml-auto hidden items-center gap-2 lg:flex">
-  <Button asChild variant="ghost" size="sm" className="gap-1.5">
-    <Link href="/login">
-      <LogIn className="h-4 w-4" />
-      Login
-    </Link>
-  </Button>
+  {user ? (
+    <>
+      <Button asChild variant="outline" size="sm">
+        <Link href={role === "admin" ? "/admin" : "/dashboard"}>
+          {role === "admin" ? "Admin Dashboard" : "Dashboard"}
+        </Link>
+      </Button>
 
-  <Button asChild size="sm" className="gap-1.5">
-    <Link href="/signup">
-      <UserPlus className="h-4 w-4" />
-      Sign Up
-    </Link>
-  </Button>
+      <Button
+        variant="destructive"
+        size="sm"
+        onClick={async () => {
+          await supabase.auth.signOut();
+          window.location.href = "/";
+        }}
+      >
+        Logout
+      </Button>
+    </>
+  ) : (
+    <>
+      <Button asChild variant="ghost" size="sm" className="gap-1.5">
+        <Link href="/login">
+          <LogIn className="h-4 w-4" />
+          Login
+        </Link>
+      </Button>
+
+      <Button asChild size="sm" className="gap-1.5">
+        <Link href="/signup">
+          <UserPlus className="h-4 w-4" />
+          Sign Up
+        </Link>
+      </Button>
+    </>
+  )}
 </div>
 
         {/* Mobile hamburger */}
