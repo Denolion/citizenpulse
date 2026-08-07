@@ -30,6 +30,8 @@ const VISIBLE_COUNT = 4;
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [user, setUser] = useState<any>(null);
+const [role, setRole] = useState<string | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -46,6 +48,27 @@ export function Navbar() {
       document.body.style.overflow = "";
     };
   }, [mobileOpen]);
+  useEffect(() => {
+  const loadUser = async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    setUser(user);
+
+    if (user) {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single();
+
+      setRole(profile?.role || null);
+    }
+  };
+
+  loadUser();
+}, []);
 
   const visibleLinks = navCategories.slice(0, VISIBLE_COUNT);
   const moreLinks = navCategories.slice(VISIBLE_COUNT);
