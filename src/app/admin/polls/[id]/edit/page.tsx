@@ -94,6 +94,10 @@ export default function EditPollPage() {
       const supabase = createClient();
       const { data: admin, error: adminError } = await supabase.rpc("is_admin");
       if (adminError || admin !== true) throw new Error(adminError?.message || "Admin access required.");
+      const keptIds = validOptions.map(o => o.id).filter(Boolean) as string[];
+      const removedWithVotes = options.filter(o => o.id && !keptIds.includes(o.id) && o.votes_count > 0);
+      if (removedWithVotes.length) throw new Error("An answer option with recorded votes cannot be removed. Keep it, or close the poll and retain its voting history.");
+
       const { error: pollError } = await supabase.from("polls").update({
         question: question.trim(),
         description: description.trim(),
@@ -106,10 +110,6 @@ export default function EditPollPage() {
         updated_at: new Date().toISOString(),
       }).eq("id", pollId);
       if (pollError) throw pollError;
-
-      const keptIds = validOptions.map(o => o.id).filter(Boolean) as string[];
-      const removedWithVotes = options.filter(o => o.id && !keptIds.includes(o.id) && o.votes_count > 0);
-      if (removedWithVotes.length) throw new Error("An answer option with recorded votes cannot be removed. Keep it, or close the poll and retain its voting history.");
 
       for (let index = 0; index < validOptions.length; index++) {
         const option = validOptions[index];
