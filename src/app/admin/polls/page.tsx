@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Filter, Plus, Search, Trash2, RefreshCw, Globe, Lock } from "lucide-react";
+import { Filter, Plus, Search, Trash2, RefreshCw, Globe, Lock, Pencil } from "lucide-react";
 import { cn, formatDate, formatNumber } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -165,6 +165,7 @@ export default function ManagePollsPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      <Button asChild size="sm" variant="outline"><Link href={`/admin/polls/${poll.id}/edit`}><Pencil className="mr-1 h-3.5 w-3.5"/>Edit</Link></Button>
                       {poll.status !== "active" && <Button size="sm" onClick={() => void changeStatus(poll, "active")} disabled={busyId === poll.id}>Publish</Button>}
                       {poll.status === "active" && <Button size="sm" variant="outline" onClick={() => void changeStatus(poll, "closed")} disabled={busyId === poll.id}>Close</Button>}
                       {poll.status === "closed" && <Button size="sm" variant="outline" onClick={() => void changeStatus(poll, "draft")} disabled={busyId === poll.id}>Move to draft</Button>}
