@@ -44,6 +44,7 @@ export default async function PollDetailPage({
           </Link>
 
           <div className="mt-6 flex flex-col gap-4">
+            {poll.cover_image_url && <img src={poll.cover_image_url} alt="Poll featured image" className="mb-2 aspect-video w-full rounded-2xl object-cover" />}
             <div className="flex flex-wrap items-center gap-2">
               {poll.category && <Badge variant="secondary">{poll.category.name}</Badge>}
               <Badge variant="outline" className="gap-1.5">
