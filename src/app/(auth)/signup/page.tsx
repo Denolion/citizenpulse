@@ -3,51 +3,83 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Activity, Eye, EyeOff, Loader2, Lock, Mail, User } from "lucide-react";
+import { Activity, Eye, EyeOff, Loader2, Lock, Mail, User, Globe } from "lucide-react";
+import { createClient } from "@/lib/supabase/browser";
+import { africanCountries } from "@/lib/countries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/lib/supabase";
 
 export default function SignupPage() {
   const router = useRouter();
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [country, setCountry] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [terms, setTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
+    e.preventDefault();
+    setError(null);
 
-  if (!terms) return;
+    if (!name.trim() || !email.trim() || !password || !country) {
+      setError("Please fill in all required fields.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    if (!terms) {
+      setError("Please agree to the Terms of Service and Privacy Policy.");
+      return;
+    }
 
-  setLoading(true);
-
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: {
-        full_name: name,
+    setLoading(true);
+    const supabase = createClient();
+    const { data, error: authError } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: {
+          full_name: name.trim(),
+          username: username.trim() || null,
+          country,
+        },
       },
-    },
-  });
+    });
 
-  setLoading(false);
+    if (authError) {
+      setLoading(false);
+      if (authError.message.includes("already registered")) {
+        setError("An account with this email already exists. Try logging in.");
+      } else {
+        setError(authError.message);
+      }
+      return;
+    }
 
-  if (error) {
-    alert(error.message);
-    return;
-  }
+    // Email confirmation may be required before a session exists.
+    if (!data.session) {
+      setLoading(false);
+      router.push(`/signup?check=1&email=${encodeURIComponent(email.trim())}`);
+      return;
+    }
 
-  alert("Account created successfully! Please check your email to verify your account.");
-
-  router.push("/login");
-};
+    router.push("/dashboard");
+    router.refresh();
+  };
 
   return (
     <div>
@@ -95,6 +127,46 @@ export default function SignupPage() {
               onChange={(e) => setName(e.target.value)}
               className="pl-9"
             />
+          </div>
+        </div>
+
+        {/* Username */}
+        <div className="space-y-2">
+          <Label htmlFor="username">Username <span className="text-muted-foreground font-normal">(optional)</span></Label>
+          <Input
+            id="username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            placeholder="amara_okafor"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+        </div>
+
+        {/* Country */}
+        <div className="space-y-2">
+          <Label htmlFor="country">Country</Label>
+          <div className="relative">
+            <Globe
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <select
+              id="country"
+              name="country"
+              required
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              className="h-10 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <option value="">Select your country…</option>
+              {africanCountries.map((c) => (
+                <option key={c.code} value={c.name}>
+                  {c.flag} {c.name}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
@@ -158,6 +230,38 @@ export default function SignupPage() {
             Use 8+ characters with a mix of letters, numbers, and symbols.
           </p>
         </div>
+
+        {/* Confirm password */}
+        <div className="space-y-2">
+          <Label htmlFor="confirm-password">Confirm password</Label>
+          <div className="relative">
+            <Lock
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="confirm-password"
+              name="confirmPassword"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              placeholder="••••••••"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="px-9"
+            />
+          </div>
+        </div>
+
+        {/* Error message */}
+        {error && (
+          <div
+            role="alert"
+            className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          >
+            {error}
+          </div>
+        )}
 
         {/* Terms */}
         <div className="flex items-start gap-2">

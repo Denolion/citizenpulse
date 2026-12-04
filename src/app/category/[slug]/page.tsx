@@ -3,32 +3,34 @@ import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { PollCard } from "@/components/poll-card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft } from "lucide-react";
-import { allPolls, categories } from "@/lib/data";
+import { ArrowLeft, Landmark, Newspaper, ShoppingBag, Trophy, Film, Cpu, BarChart3, Leaf } from "lucide-react";
+import { getPolls, getCategories } from "@/lib/polls";
+import { notFound } from "next/navigation";
 
-export function generateStaticParams() {
-  return categories.map((cat) => ({ slug: cat.id }));
-}
+const ICONS: Record<string, typeof Landmark> = {
+  politics: Landmark,
+  "current-affairs": Newspaper,
+  "consumer-brands": ShoppingBag,
+  sports: Trophy,
+  entertainment: Film,
+  technology: Cpu,
+  economy: BarChart3,
+  environment: Leaf,
+};
 
-export default function CategoryPage({ params }: { params: { slug: string } }) {
-  const category = categories.find((c) => c.id === params.slug);
-  const polls = allPolls.filter(
-    (p) => p.category.toLowerCase() === category?.name.toLowerCase()
-  );
+export default async function CategoryPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const categories = await getCategories();
+  const category = categories.find((c) => c.slug === slug);
 
-  if (!category) {
-    return (
-      <>
-        <Navbar />
-        <main className="flex min-h-[60vh] items-center justify-center">
-          <p className="text-muted-foreground">Category not found</p>
-        </main>
-        <Footer />
-      </>
-    );
-  }
+  if (!category) notFound();
 
-  const Icon = category.icon;
+  const polls = await getPolls({ categorySlug: slug });
+  const Icon = ICONS[slug] ?? Landmark;
 
   return (
     <>
@@ -36,15 +38,15 @@ export default function CategoryPage({ params }: { params: { slug: string } }) {
       <main className="flex-1 pt-20">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <Link
-            href="/"
+            href="/polls"
             className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to home
+            Back to all polls
           </Link>
 
           <div className="flex items-center gap-4">
-            <div className={`flex h-14 w-14 items-center justify-center rounded-2xl ${category.color}`}>
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Icon className="h-7 w-7" strokeWidth={2} />
             </div>
             <div>
@@ -56,7 +58,7 @@ export default function CategoryPage({ params }: { params: { slug: string } }) {
           </div>
 
           <div className="mt-4">
-            <Badge variant="secondary">{category.pollCount.toLocaleString()} polls</Badge>
+            <Badge variant="secondary">{polls.length} polls</Badge>
           </div>
 
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
