@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { categories } from "@/lib/data";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase";
 
 export default function CreatePollPage() {
   const [question, setQuestion] = useState("");
@@ -19,18 +20,78 @@ export default function CreatePollPage() {
   const [options, setOptions] = useState(["", ""]);
   const [message, setMessage] = useState("");
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setMessage("");
+
     const choices = options.map((item) => item.trim()).filter(Boolean);
-    if (question.trim().length < 8) return setMessage("Please enter a question with at least 8 characters.");
-    if (choices.length < 2) return setMessage("Add at least two answer options.");
-    const record = { id: `local-${Date.now()}`, question: question.trim(), description: description.trim(), country, category, poll_kind: kind, status, expires_at: expiresAt || null, options: choices, created_at: new Date().toISOString(), demo: true };
+    if (question.trim().length < 8) {
+      setMessage("Please enter a question with at least 8 characters.");
+      return;
+    }
+    if (choices.length < 2) {
+      setMessage("Add at least two answer options.");
+      return;
+    }
+    if (!isSupabaseConfigured) {
+      setMessage("Supabase is not configured. Check your Vercel environment variables.");
+      return;
+    }
+
     try {
-      const existing = JSON.parse(localStorage.getItem("citizenpulse_admin_polls") || "[]");
-      localStorage.setItem("citizenpulse_admin_polls", JSON.stringify([record, ...existing]));
-      setMessage("Poll saved in this browser's draft workspace. Connect the database to publish it across devices.");
-      setQuestion(""); setDescription(""); setOptions(["", ""]);
-    } catch { setMessage("Could not save this poll in the browser. Check available storage and try again."); }
+      const supabase = createClient();
+      const { data: userData, error: authError } = await supabase.auth.getUser();
+      if (authError || !userData.user) {
+        setMessage("You must be logged in to create a poll.");
+        return;
+      }
+
+      const { data: categoryData, error: categoryError } = await supabase
+        .from("categories")
+        .select("id")
+        .eq("name", category)
+        .maybeSingle();
+      if (categoryError) throw categoryError;
+      if (!categoryData) {
+        setMessage(`Category "${category}" was not found in Supabase. Please ensure your categories table is seeded with the app's category names.`);
+        return;
+      }
+
+      const pollOptions = choices.map((label, index) => ({
+        label,
+        position: index,
+        color: "#10b981",
+        image_url: null,
+      }));
+
+      const { data: pollId, error: pollError } = await supabase.rpc(
+        "create_poll_with_options",
+        {
+          p_question: question.trim(),
+          p_description: description.trim(),
+          p_category_id: categoryData.id,
+          p_country: country,
+          p_poll_type: "single_choice",
+          p_poll_kind: kind,
+          p_visibility: "public",
+          p_status: status,
+          p_starts_at: null,
+          p_expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
+          p_options: pollOptions,
+        }
+      );
+      if (pollError) throw pollError;
+
+      setMessage(`Poll successfully saved to Supabase! Poll ID: ${pollId}`);
+      setQuestion("");
+      setDescription("");
+      setOptions(["", ""]);
+      setExpiresAt("");
+    } catch (error) {
+      console.error("Poll creation error:", error);
+      const detail = error instanceof Error ? error.message : "An unexpected error occurred.";
+      setMessage(`Could not create poll: ${detail}`);
+    }
   }
 
   return <div className="mx-auto max-w-3xl space-y-6">
@@ -45,6 +106,6 @@ export default function CreatePollPage() {
       {message && <p role="status" className="rounded-md bg-muted p-3 text-sm text-foreground">{message}</p>}
       <div className="flex flex-wrap gap-3"><Button type="submit">Save Poll</Button><Button asChild type="button" variant="outline"><Link href="/admin/polls">Cancel</Link></Button></div>
     </form></CardContent></Card>
-    <p className="text-xs text-muted-foreground">Frontend preview: this form currently saves locally in this browser only. It does not write to Supabase or publish polls for other visitors.</p>
+    <p className="text-xs text-muted-foreground">Polls are saved in Supabase and can be managed across devices.</p>
   </div>;
 }
