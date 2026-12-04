@@ -42,6 +42,7 @@ export function PollCard({ poll }: { poll: PollData }) {
           "hover:-translate-y-1 hover:shadow-premium-lg"
         )}
       >
+        {poll.cover_image_url && <img src={poll.cover_image_url} alt="" className="aspect-video w-full object-cover" />}
         <div className="flex items-center justify-between gap-2 p-5 pb-3">
           <div className="flex items-center gap-2">
             <span className="text-xl leading-none" aria-hidden="true">
