@@ -35,10 +35,11 @@ function getInitials(name: string) {
 }
 
 export default function ManageUsersPage() {
+  const [users, setUsers] = useState(adminUsers);
   const [search, setSearch] = useState("");
 
   const filteredUsers = useMemo(() => {
-    return adminUsers.filter((user) => {
+    return users.filter((user) => {
       const q = search.toLowerCase();
       return (
         user.name.toLowerCase().includes(q) ||
@@ -46,7 +47,7 @@ export default function ManageUsersPage() {
         user.country.toLowerCase().includes(q)
       );
     });
-  }, [search]);
+  }, [users, search]);
 
   return (
     <div className="space-y-6">
@@ -171,6 +172,7 @@ export default function ManageUsersPage() {
                               ? `Reactivate ${user.name}`
                               : `Suspend ${user.name}`
                           }
+                          onClick={() => { const next = user.status === "suspended" ? "active" : "suspended"; if (window.confirm(`${next === "suspended" ? "Suspend" : "Reactivate"} ${user.name}?`)) setUsers(old => old.map(item => item.id === user.id ? { ...item, status: next } : item)); }}
                         >
                           {user.status === "suspended" ? (
                             <UserCheck className="h-4 w-4" />
@@ -264,6 +266,7 @@ export default function ManageUsersPage() {
                           ? `Reactivate ${user.name}`
                           : `Suspend ${user.name}`
                       }
+                      onClick={() => { const next = user.status === "suspended" ? "active" : "suspended"; if (window.confirm(`${next === "suspended" ? "Suspend" : "Reactivate"} ${user.name}?`)) setUsers(old => old.map(item => item.id === user.id ? { ...item, status: next } : item)); }}
                     >
                       {user.status === "suspended" ? (
                         <>
@@ -289,6 +292,7 @@ export default function ManageUsersPage() {
           </div>
         </CardContent>
       </Card>
+      <p className="text-xs text-muted-foreground">User records shown here are preview data. Suspend and reactivate actions affect this page session only; account enforcement requires a secure server-side Supabase admin function.</p>
     </div>
   );
 }

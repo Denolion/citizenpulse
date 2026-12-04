@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Filter,
@@ -37,11 +37,20 @@ const statusBadgeClass: Record<string, string> = {
 };
 
 export default function ManagePollsPage() {
+  const [polls, setPolls] = useState(adminPolls);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("citizenpulse_admin_polls") || "[]") as Array<{id:string;question:string;category:string;country:string;status:"active"|"closed"|"draft";created_at:string;options?:string[]}>;
+      const localPolls = saved.map(item => ({ id:item.id, question:item.question, category:item.category, author:"Admin (local preview)", country:item.country, flag:"🌍", participants:0, createdAt:item.created_at, status:item.status }));
+      if (localPolls.length) setPolls(old => [...localPolls, ...old.filter(p => !localPolls.some(local => local.id === p.id))]);
+    } catch { /* Ignore malformed local preview data. */ }
+  }, []);
+
   const filteredPolls = useMemo(() => {
-    return adminPolls.filter((poll) => {
+    return polls.filter((poll) => {
       const matchesSearch =
         poll.question.toLowerCase().includes(search.toLowerCase()) ||
         poll.author.toLowerCase().includes(search.toLowerCase()) ||
@@ -50,7 +59,7 @@ export default function ManagePollsPage() {
         statusFilter === "all" || poll.status === statusFilter;
       return matchesSearch && matchesStatus;
     });
-  }, [search, statusFilter]);
+  }, [polls, search, statusFilter]);
 
   return (
     <div className="space-y-6">
@@ -184,6 +193,7 @@ export default function ManagePollsPage() {
                           size="icon"
                           className="h-8 w-8"
                           aria-label={`Edit ${poll.question}`}
+                          onClick={() => { const question = window.prompt("Edit poll question", poll.question); if (question?.trim()) setPolls(old => old.map(item => item.id === poll.id ? { ...item, question: question.trim() } : item)); }}
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -192,6 +202,7 @@ export default function ManagePollsPage() {
                           size="icon"
                           className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
                           aria-label={`Delete ${poll.question}`}
+                          onClick={() => { if (window.confirm("Delete this poll from the local preview?")) setPolls(old => old.filter(item => item.id !== poll.id)); }}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -246,6 +257,7 @@ export default function ManagePollsPage() {
                       size="sm"
                       className="h-8 gap-1.5"
                       aria-label={`Edit ${poll.question}`}
+                      onClick={() => { const question = window.prompt("Edit poll question", poll.question); if (question?.trim()) setPolls(old => old.map(item => item.id === poll.id ? { ...item, question: question.trim() } : item)); }}
                     >
                       <Pencil className="h-3.5 w-3.5" />
                       Edit
@@ -255,6 +267,7 @@ export default function ManagePollsPage() {
                       size="sm"
                       className="h-8 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
                       aria-label={`Delete ${poll.question}`}
+                      onClick={() => { if (window.confirm("Delete this poll from the local preview?")) setPolls(old => old.filter(item => item.id !== poll.id)); }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Delete
@@ -271,6 +284,7 @@ export default function ManagePollsPage() {
           </div>
         </CardContent>
       </Card>
+      <p className="text-xs text-muted-foreground">The supplied poll list is preview data. New polls are saved in this browser only; permanent poll management requires connecting these actions to Supabase.</p>
     </div>
   );
 }

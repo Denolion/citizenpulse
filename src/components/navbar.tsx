@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import {
   Activity,
   ChevronDown,
+  LayoutDashboard,
   LogIn,
   Menu,
   Search,
@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { navCategories } from "@/lib/data";
+import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,8 +32,7 @@ const VISIBLE_COUNT = 4;
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [user, setUser] = useState<any>(null);
-const [role, setRole] = useState<string | null>(null);
+  const { user, profile, loading: authLoading } = useAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -49,27 +49,6 @@ const [role, setRole] = useState<string | null>(null);
       document.body.style.overflow = "";
     };
   }, [mobileOpen]);
-  useEffect(() => {
-  const loadUser = async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    setUser(user);
-
-    if (user) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .single();
-
-      setRole(profile?.role || null);
-    }
-  };
-
-  loadUser();
-}, []);
 
   const visibleLinks = navCategories.slice(0, VISIBLE_COUNT);
   const moreLinks = navCategories.slice(VISIBLE_COUNT);
@@ -152,45 +131,39 @@ const [role, setRole] = useState<string | null>(null);
           )}
         </div>
 
-       {/* Desktop auth buttons */}
-<div className="ml-auto hidden items-center gap-2 lg:flex">
-  {user ? (
-    <>
-      <Button asChild variant="outline" size="sm">
-        <Link href={role === "admin" ? "/admin" : "/dashboard"}>
-          {role === "admin" ? "Admin Dashboard" : "Dashboard"}
-        </Link>
-      </Button>
-
-      <Button
-        variant="destructive"
-        size="sm"
-        onClick={async () => {
-          await supabase.auth.signOut();
-          window.location.href = "/";
-        }}
-      >
-        Logout
-      </Button>
-    </>
-  ) : (
-    <>
-      <Button asChild variant="ghost" size="sm" className="gap-1.5">
-        <Link href="/login">
-          <LogIn className="h-4 w-4" />
-          Login
-        </Link>
-      </Button>
-
-      <Button asChild size="sm" className="gap-1.5">
-        <Link href="/signup">
-          <UserPlus className="h-4 w-4" />
-          Sign Up
-        </Link>
-      </Button>
-    </>
-  )}
-</div>
+        {/* Desktop auth buttons */}
+        <div className="ml-auto hidden items-center gap-2 lg:flex">
+          {authLoading ? null : user && profile ? (
+            <>
+              {profile.role === "admin" && (
+                <Button asChild variant="outline" size="sm" className="gap-1.5">
+                  <Link href="/admin">
+                    <LayoutDashboard className="h-4 w-4" />
+                    Admin
+                  </Link>
+                </Button>
+              )}
+              <Button asChild size="sm" className="gap-1.5">
+                <Link href="/dashboard">Dashboard</Link>
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button asChild variant="ghost" size="sm" className="gap-1.5">
+                <Link href="/login">
+                  <LogIn className="h-4 w-4" />
+                  Login
+                </Link>
+              </Button>
+              <Button asChild size="sm" className="gap-1.5">
+                <Link href="/signup">
+                  <UserPlus className="h-4 w-4" />
+                  Sign Up
+                </Link>
+              </Button>
+            </>
+          )}
+        </div>
 
         {/* Mobile hamburger */}
         <button
@@ -256,21 +229,39 @@ const [role, setRole] = useState<string | null>(null);
             </nav>
 
             {/* Mobile auth buttons */}
-<div className="grid grid-cols-2 gap-3 pt-2">
-  <Button asChild variant="outline" className="gap-1.5">
-    <Link href="/login" onClick={() => setMobileOpen(false)}>
-      <LogIn className="h-4 w-4" />
-      Login
-    </Link>
-  </Button>
-
-  <Button asChild className="gap-1.5">
-    <Link href="/signup" onClick={() => setMobileOpen(false)}>
-      <UserPlus className="h-4 w-4" />
-      Sign Up
-    </Link>
-  </Button>
-</div>
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              {authLoading ? null : user && profile ? (
+                <>
+                  <Button asChild variant="outline" className="gap-1.5">
+                    <Link href="/dashboard" onClick={() => setMobileOpen(false)}>
+                      Dashboard
+                    </Link>
+                  </Button>
+                  {profile.role === "admin" && (
+                    <Button asChild className="gap-1.5">
+                      <Link href="/admin" onClick={() => setMobileOpen(false)}>
+                        Admin
+                      </Link>
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Button asChild variant="outline" className="gap-1.5">
+                    <Link href="/login" onClick={() => setMobileOpen(false)}>
+                      <LogIn className="h-4 w-4" />
+                      Login
+                    </Link>
+                  </Button>
+                  <Button asChild className="gap-1.5">
+                    <Link href="/signup" onClick={() => setMobileOpen(false)}>
+                      <UserPlus className="h-4 w-4" />
+                      Sign Up
+                    </Link>
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </div>

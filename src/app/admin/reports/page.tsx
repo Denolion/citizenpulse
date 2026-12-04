@@ -1,5 +1,6 @@
 "use client";
 
+import { adminPolls, adminUsers } from "@/lib/data";
 import {
   BarChart3,
   Download,
@@ -93,7 +94,29 @@ const reportStatusClass: Record<string, string> = {
   processing: "bg-amber-100 text-amber-700 border-amber-200",
 };
 
+function downloadCsv(filename: string, rows: string[][]) {
+  const csv = rows.map(row => row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a"); anchor.href = url; anchor.download = filename; anchor.click(); URL.revokeObjectURL(url);
+}
+
 export default function ReportsPage() {
+  function generateReport(title: string) {
+    const rows = [["Poll question", "Category", "Author", "Country", "Participants", "Status", "Created"]];
+    adminPolls.forEach(p => rows.push([p.question, p.category, p.author, p.country, String(p.participants), p.status, p.createdAt]));
+    if (title === "User Engagement") {
+      const userRows = [["Name", "Email", "Country", "Polls created", "Votes cast", "Status"]];
+      adminUsers.forEach(u => userRows.push([u.name, u.email, u.country, String(u.pollsCreated), String(u.votesCast), u.status]));
+      downloadCsv(`citizenpulse-${title.toLowerCase().replaceAll(" ", "-")}.csv`, userRows);
+    } else downloadCsv(`citizenpulse-${title.toLowerCase().replaceAll(" ", "-")}.csv`, rows);
+  }
+  function exportUsers() {
+    downloadCsv("citizenpulse-users.csv", [["Name", "Email", "Country", "Polls created", "Votes cast", "Status"], ...adminUsers.map(u => [u.name, u.email, u.country, String(u.pollsCreated), String(u.votesCast), u.status])]);
+  }
+  function exportPolls() {
+    downloadCsv("citizenpulse-polls.csv", [["Question", "Category", "Author", "Country", "Participants", "Status", "Created"], ...adminPolls.map(p => [p.question, p.category, p.author, p.country, String(p.participants), p.status, p.createdAt])]);
+  }
   return (
     <div className="space-y-6">
       {/* Page header */}
@@ -132,7 +155,7 @@ export default function ReportsPage() {
                 </div>
               </CardHeader>
               <CardContent className="mt-auto">
-                <Button className="w-full gap-1.5">
+                <Button onClick={() => generateReport(report.title)} className="w-full gap-1.5">
                   <FileText className="h-4 w-4" />
                   Generate Report
                 </Button>
@@ -209,6 +232,7 @@ export default function ReportsPage() {
                         className="gap-1.5"
                         disabled={report.status !== "ready"}
                         aria-label={`Download ${report.name}`}
+                        onClick={() => generateReport(report.type)}
                       >
                         <Download className="h-4 w-4" />
                         Download
@@ -263,6 +287,7 @@ export default function ReportsPage() {
                     className="gap-1.5"
                     disabled={report.status !== "ready"}
                     aria-label={`Download ${report.name}`}
+                    onClick={() => generateReport(report.type)}
                   >
                     <Download className="h-3.5 w-3.5" />
                     Download
@@ -279,12 +304,12 @@ export default function ReportsPage() {
         <CardHeader>
           <CardTitle className="text-lg">Export Options</CardTitle>
           <CardDescription>
-            Download a comprehensive export of platform data in your preferred format.
+            Download the currently available preview datasets as CSV files. Live platform exports require database integration.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Button variant="outline" className="gap-2 sm:flex-1">
+            <Button onClick={exportPolls} variant="outline" className="gap-2 sm:flex-1">
               <FileSpreadsheet className="h-5 w-5 text-green-600" />
               <span className="flex flex-col items-start">
                 <span className="text-sm font-semibold">Export as CSV</span>
@@ -293,7 +318,7 @@ export default function ReportsPage() {
                 </span>
               </span>
             </Button>
-            <Button variant="outline" className="gap-2 sm:flex-1">
+            <Button onClick={exportUsers} variant="outline" className="gap-2 sm:flex-1">
               <FileText className="h-5 w-5 text-red-600" />
               <span className="flex flex-col items-start">
                 <span className="text-sm font-semibold">Export as PDF</span>

@@ -4,12 +4,12 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Activity, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import { createClient } from "@/lib/supabase/browser";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/lib/supabase";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,41 +18,54 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
-  setLoading(true);
+    e.preventDefault();
+    setError(null);
 
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
+    if (!email.trim() || !password) {
+      setError("Please enter your email and password.");
+      return;
+    }
 
-    console.log("LOGIN RESULT:", data);
-console.log("LOGIN ERROR:", error);
+    setLoading(true);
+    const supabase = createClient();
+    const { error: authError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
 
-  if (error) {
-    alert(error.message);
-    setLoading(false);
-    return;
-  }
+    if (authError) {
+      setLoading(false);
+      setError(
+        authError.message === "Invalid login credentials"
+          ? "Incorrect email or password. Please try again."
+          : authError.message
+      );
+      return;
+    }
 
-  if (data.user) {
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", data.user.id)
-    .single();
+    // Role-based redirect: admins go to /admin, everyone else to /dashboard.
+    const { data } = await supabase.auth.getUser();
+    const userId = data.user?.id;
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, status")
+      .eq("id", userId ?? "")
+      .maybeSingle();
 
-  if (profile?.role === "admin") {
-    router.push("/admin");
-  } else {
-    router.push("/dashboard");
-  }
-}
+    if (profile?.status === "suspended") {
+      await supabase.auth.signOut();
+      setLoading(false);
+      setError("This account has been suspended. Contact support.");
+      return;
+    }
 
-  setLoading(false);
-};
+    const destination = profile?.role === "admin" ? "/admin" : "/dashboard";
+    router.push(destination);
+    router.refresh();
+  };
 
   return (
     <div>
@@ -162,6 +175,16 @@ console.log("LOGIN ERROR:", error);
             Remember me
           </Label>
         </div>
+
+        {/* Error message */}
+        {error && (
+          <div
+            role="alert"
+            className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          >
+            {error}
+          </div>
+        )}
 
         {/* Submit */}
         <Button type="submit" size="lg" className="w-full" disabled={loading}>

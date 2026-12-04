@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { categories } from "@/lib/data";
+import { categories as initialCategories } from "@/lib/data";
 import { cn, formatNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +14,20 @@ import {
 } from "@/components/ui/card";
 
 export default function CategoriesPage() {
+  const [items, setItems] = useState(initialCategories);
+  function addCategory() {
+    const name = window.prompt("Category name");
+    if (!name?.trim()) return;
+    const description = window.prompt("Short description") || "Community poll category";
+    setItems(old => [...old, { id: `local-${Date.now()}`, name: name.trim(), description, icon: initialCategories[0].icon, pollCount: 0, color: initialCategories[0].color }]);
+  }
+  function editCategory(id: string, current: string) {
+    const name = window.prompt("Edit category name", current);
+    if (name?.trim()) setItems(old => old.map(item => item.id === id ? { ...item, name: name.trim() } : item));
+  }
+  function deleteCategory(id: string, name: string) {
+    if (window.confirm(`Delete ${name} from the local preview?`)) setItems(old => old.filter(item => item.id !== id));
+  }
   return (
     <div className="space-y-6">
       {/* Page header */}
@@ -26,17 +40,15 @@ export default function CategoriesPage() {
             Organize polls into categories to help users discover relevant content.
           </p>
         </div>
-        <Button asChild className="gap-1.5">
-          <Link href="/admin/categories">
+        <Button onClick={addCategory} className="gap-1.5">
             <Plus className="h-4 w-4" />
             Add Category
-          </Link>
         </Button>
       </div>
 
       {/* Category grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {categories.map((category) => {
+        {items.map((category) => {
           const Icon = category.icon;
           return (
             <Card
@@ -59,6 +71,7 @@ export default function CategoriesPage() {
                       size="icon"
                       className="h-8 w-8"
                       aria-label={`Edit ${category.name}`}
+                      onClick={() => editCategory(category.id, category.name)}
                     >
                       <Pencil className="h-4 w-4" />
                     </Button>
@@ -67,6 +80,7 @@ export default function CategoriesPage() {
                       size="icon"
                       className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
                       aria-label={`Delete ${category.name}`}
+                      onClick={() => deleteCategory(category.id, category.name)}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -91,6 +105,7 @@ export default function CategoriesPage() {
           );
         })}
       </div>
+      <p className="text-xs text-muted-foreground">Category changes in this preview are held in page state only. Database-backed category management requires connecting the admin actions to Supabase.</p>
     </div>
   );
 }
