@@ -27,6 +27,8 @@ export default function EditPollPage() {
   const [status, setStatus] = useState("draft");
   const [visibility, setVisibility] = useState("public");
   const [expiresAt, setExpiresAt] = useState("");
+  const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [options, setOptions] = useState<Option[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -41,7 +43,7 @@ export default function EditPollPage() {
       const { data: admin, error: adminError } = await supabase.rpc("is_admin");
       if (adminError || admin !== true) { setError(adminError?.message || "Admin access required."); setLoading(false); return; }
       const [pollResult, categoryResult] = await Promise.all([
-        supabase.from("polls").select("id,question,description,country,category_id,poll_kind,status,visibility,expires_at,poll_options(id,label,image_url,color,position,votes_count)").eq("id", pollId).single(),
+        supabase.from("polls").select("id,question,description,country,category_id,poll_kind,status,visibility,expires_at,cover_image_url,poll_options(id,label,image_url,color,position,votes_count)").eq("id", pollId).single(),
         supabase.from("categories").select("id,name").order("name"),
       ]);
       if (cancelled) return;
@@ -55,6 +57,7 @@ export default function EditPollPage() {
       setStatus(poll.status);
       setVisibility(poll.visibility);
       setExpiresAt(poll.expires_at ? new Date(poll.expires_at).toISOString().slice(0,16) : "");
+      setCoverImageUrl(poll.cover_image_url ?? null);
       setOptions((poll.poll_options ?? []).sort((a: Option,b: Option)=>a.position-b.position).map((o: Option)=>({...o})));
       setCategories((categoryResult.data ?? []) as Category[]);
       if (categoryResult.error) setError(categoryResult.error.message);
@@ -89,6 +92,7 @@ export default function EditPollPage() {
     const validOptions = options.filter(o => o.label.trim());
     if (validOptions.length < 2) { setError("A poll needs at least two answer options."); return; }
     if (!categoryId) { setError("Select a category."); return; }
+    if (coverFile && (!coverFile.type.startsWith("image/") || coverFile.size > 5 * 1024 * 1024)) { setError("Choose an image file no larger than 5 MB."); return; }
     setSaving(true);
     try {
       const supabase = createClient();
@@ -98,7 +102,16 @@ export default function EditPollPage() {
       const removedWithVotes = options.filter(o => o.id && !keptIds.includes(o.id) && o.votes_count > 0);
       if (removedWithVotes.length) throw new Error("An answer option with recorded votes cannot be removed. Keep it, or close the poll and retain its voting history.");
 
+      let nextCoverImageUrl = coverImageUrl;
+      if (coverFile) {
+        const extension = coverFile.name.split(".").pop()?.toLowerCase() || "jpg";
+        const path = `covers/${pollId}/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await supabase.storage.from("poll-images").upload(path, coverFile, { upsert: false, contentType: coverFile.type });
+        if (uploadError) throw uploadError;
+        nextCoverImageUrl = supabase.storage.from("poll-images").getPublicUrl(path).data.publicUrl;
+      }
       const { error: pollError } = await supabase.from("polls").update({
+        cover_image_url: nextCoverImageUrl,
         question: question.trim(),
         description: description.trim(),
         country: country.trim() || "Continental",
