@@ -14,6 +14,7 @@ export type PollData = {
   id: string;
   question: string;
   description: string;
+  cover_image_url: string | null;
   country: string;
   poll_type: "single_choice" | "multiple_choice";
   poll_kind: "yes_no" | "candidate" | "opinion";
@@ -49,7 +50,7 @@ export async function getPolls(options?: {
   let query = supabase
     .from("polls")
     .select(
-      `id, question, description, country, poll_type, poll_kind, visibility,
+      `id, question, description, cover_image_url, country, poll_type, poll_kind, visibility,
        status, starts_at, expires_at, votes_count, created_at, creator_id, category_id,
        category:categories(id, name, slug),
        profiles(full_name, username),
