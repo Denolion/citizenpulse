@@ -129,16 +129,9 @@ export function VoteWidget({ poll }: Props) {
                     selected !== null && !isSelected && "opacity-60"
                   )}
                 >
-                  <span className="flex items-center gap-3">
-                    <span
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white"
-                      style={{ backgroundColor: option.color }}
-                    >
-                      {String.fromCharCode(65 + index)}
-                    </span>
-                    <span className="text-sm font-medium text-foreground sm:text-base">
-                      {option.label}
-                    </span>
+                  <span className="flex min-w-0 items-center gap-3">
+                    {option.image_url ? <img src={option.image_url} alt={option.label} className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: option.color }}>{String.fromCharCode(65 + index)}</span>}
+                    <span className="text-sm font-medium text-foreground sm:text-base">{option.label}</span>
                   </span>
                   {isSelected && <CheckCircle2 className="h-5 w-5 text-primary" />}
                 </button>
@@ -158,16 +151,9 @@ export function VoteWidget({ poll }: Props) {
                   style={{ width: `${pct}%`, backgroundColor: option.color }}
                 />
                 <div className="relative flex items-center justify-between gap-3">
-                  <span className="flex items-center gap-3">
-                    <span
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white"
-                      style={{ backgroundColor: option.color }}
-                    >
-                      {String.fromCharCode(65 + index)}
-                    </span>
-                    <span className="text-sm font-medium text-foreground sm:text-base">
-                      {option.label}
-                    </span>
+                  <span className="flex min-w-0 items-center gap-3">
+                    {option.image_url ? <img src={option.image_url} alt={option.label} className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: option.color }}>{String.fromCharCode(65 + index)}</span>}
+                    <span className="text-sm font-medium text-foreground sm:text-base">{option.label}</span>
                     {isLeading && (
                       <span className="ml-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">
                         Leading
