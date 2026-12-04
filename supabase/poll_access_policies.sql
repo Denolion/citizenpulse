@@ -75,3 +75,46 @@ CREATE POLICY "Admins can view profiles"
 ON public.profiles FOR SELECT TO authenticated
 USING (public.is_admin());
 GRANT SELECT ON public.profiles TO authenticated;
+
+
+-- Admins may add new answer options while editing an existing poll.
+DROP POLICY IF EXISTS "Admins can insert poll options" ON public.poll_options;
+CREATE POLICY "Admins can insert poll options"
+ON public.poll_options FOR INSERT TO authenticated
+WITH CHECK (public.is_admin());
+GRANT INSERT ON public.poll_options TO authenticated;
+
+-- Public image bucket for optional candidate / answer-option photos.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'poll-images',
+  'poll-images',
+  true,
+  5242880,
+  ARRAY['image/jpeg','image/png','image/webp','image/gif']
+)
+ON CONFLICT (id) DO UPDATE
+SET public = true,
+    file_size_limit = 5242880,
+    allowed_mime_types = ARRAY['image/jpeg','image/png','image/webp','image/gif'];
+
+DROP POLICY IF EXISTS "Anyone can view poll option photos" ON storage.objects;
+CREATE POLICY "Anyone can view poll option photos"
+ON storage.objects FOR SELECT TO anon, authenticated
+USING (bucket_id = 'poll-images');
+
+DROP POLICY IF EXISTS "Admins can upload poll option photos" ON storage.objects;
+CREATE POLICY "Admins can upload poll option photos"
+ON storage.objects FOR INSERT TO authenticated
+WITH CHECK (bucket_id = 'poll-images' AND public.is_admin());
+
+DROP POLICY IF EXISTS "Admins can update poll option photos" ON storage.objects;
+CREATE POLICY "Admins can update poll option photos"
+ON storage.objects FOR UPDATE TO authenticated
+USING (bucket_id = 'poll-images' AND public.is_admin())
+WITH CHECK (bucket_id = 'poll-images' AND public.is_admin());
+
+DROP POLICY IF EXISTS "Admins can delete poll option photos" ON storage.objects;
+CREATE POLICY "Admins can delete poll option photos"
+ON storage.objects FOR DELETE TO authenticated
+USING (bucket_id = 'poll-images' AND public.is_admin());
