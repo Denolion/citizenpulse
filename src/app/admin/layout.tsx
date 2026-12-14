@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth-context";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import Navbar from "@/components/navbar";
@@ -37,6 +38,15 @@ export default function AdminLayout({
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, profile } = useAuth();
+
+  const displayName = profile?.full_name || user?.email?.split("@")[0] || "Admin";
+  const initials = displayName
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   // Lock body scroll while the mobile sidebar drawer is open.
   useEffect(() => {
@@ -93,12 +103,12 @@ export default function AdminLayout({
           {/* Admin avatar */}
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium leading-tight text-foreground">Admin User</p>
-              <p className="text-xs text-muted-foreground">admin@citizenpulse.io</p>
+              <p className="text-sm font-medium leading-tight text-foreground">{displayName}</p>
+              <p className="text-xs text-muted-foreground">{user?.email ?? ""}</p>
             </div>
             <Avatar className="h-9 w-9 border border-border">
               <AvatarFallback className="bg-gradient-to-br from-foreground to-foreground/80 text-sm font-semibold text-background">
-                AD
+                {initials}
               </AvatarFallback>
             </Avatar>
           </div>
