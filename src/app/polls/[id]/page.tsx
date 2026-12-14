@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Users, Clock, ChevronRight, BarChart3 } from "lucide-react";
+import { createClient, getUser } from "@/lib/supabase/server";
 import { getPoll, getPolls } from "@/lib/polls";
 import { countryFlag } from "@/lib/countries";
 import { formatNumber } from "@/lib/utils";
@@ -11,6 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { VoteWidget } from "./vote-widget";
+import { SaveButton } from "./save-button";
+
+export const dynamic = "force-dynamic";
 
 export default async function PollDetailPage({
   params,
@@ -30,6 +34,18 @@ export default async function PollDetailPage({
   const flag = countryFlag(poll.country);
   const closed = poll.status === "closed";
 
+  const [user, supabase] = await Promise.all([getUser(), createClient()]);
+  let initiallySaved = false;
+  if (user) {
+    const { data: savedRow } = await supabase
+      .from("saved_polls")
+      .select("poll_id")
+      .eq("poll_id", poll.id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    initiallySaved = Boolean(savedRow);
+  }
+
   return (
     <>
       <Navbar />
@@ -44,7 +60,6 @@ export default async function PollDetailPage({
           </Link>
 
           <div className="mt-6 flex flex-col gap-4">
-            {poll.cover_image_url && <img src={poll.cover_image_url} alt="Poll featured image" className="mb-2 aspect-video w-full rounded-2xl object-cover" />}
             <div className="flex flex-wrap items-center gap-2">
               {poll.category && <Badge variant="secondary">{poll.category.name}</Badge>}
               <Badge variant="outline" className="gap-1.5">
@@ -88,6 +103,11 @@ export default async function PollDetailPage({
           <VoteWidget poll={poll} />
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
+            <SaveButton
+              pollId={poll.id}
+              initiallySaved={initiallySaved}
+              signedIn={Boolean(user)}
+            />
             <Button asChild variant="ghost" className="ml-auto gap-2">
               <Link href={`/polls/${poll.id}/results`}>
                 <BarChart3 className="h-4 w-4" />
