@@ -1,125 +1,129 @@
-"use client";
-
-import {
-  Activity,
-  Calendar,
-  TrendingUp,
-  Trophy,
-} from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  categoryDistributionData,
-  monthlyGrowthData,
-  trendData,
-} from "@/lib/data";
+import { Activity, TrendingUp, Trophy, Calendar } from "lucide-react";
+import { createClient, requireAdmin } from "@/lib/supabase/server";
 import { cn, formatNumber } from "@/lib/utils";
+import { Card, CardContent } from "@/components/ui/card";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  CategoryDistributionChart,
+  MonthlyGrowthChart,
+  SignupsChart,
+  VotesOverTimeChart,
+  type CategorySlice,
+  type DailyVotes,
+  type MonthlyRow,
+} from "./charts";
 
-const chartColors = [
-  "hsl(var(--color-chart-1))",
-  "hsl(var(--color-chart-2))",
-  "hsl(var(--color-chart-3))",
-  "hsl(var(--color-chart-4))",
-  "hsl(var(--color-chart-5))",
-];
+export const dynamic = "force-dynamic";
 
-const engagementData = trendData.map((d) => ({
-  ...d,
-  engagement: Math.round(d.value * 0.073),
-}));
+function dayKey(iso: string) {
+  return iso.slice(0, 10);
+}
 
-const keyMetrics = [
-  {
-    label: "Total Votes",
-    value: "42.3M",
-    icon: Activity,
-    color: "bg-primary/10 text-primary",
-  },
-  {
-    label: "Avg Turnout",
-    value: "73.4%",
-    icon: TrendingUp,
-    color: "bg-secondary/10 text-secondary",
-  },
-  {
-    label: "Top Category",
-    value: "Politics",
-    icon: Trophy,
-    color: "bg-amber-100 text-amber-700",
-  },
-  {
-    label: "Peak Day",
-    value: "Sunday",
-    icon: Calendar,
-    color: "bg-rose-100 text-rose-700",
-  },
-];
+function labelDay(day: string) {
+  const d = new Date(day + "T00:00:00Z");
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
 
-const dateRanges = ["7D", "30D", "90D", "1Y", "All"];
+function labelMonth(month: string) {
+  const d = new Date(month + "-01T00:00:00Z");
+  return d.toLocaleDateString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" });
+}
 
-const tooltipStyle = {
-  borderRadius: "0.75rem",
-  border: "1px solid hsl(var(--color-border))",
-  background: "hsl(var(--color-background))",
-  fontSize: "0.875rem",
-};
+export default async function AdminAnalyticsPage() {
+  await requireAdmin();
+  const supabase = await createClient();
 
-export default function AnalyticsPage() {
+  const [votesRes, pollsRes, profilesRes] = await Promise.all([
+    supabase.from("votes").select("created_at").order("created_at", { ascending: false }).limit(5000),
+    supabase.from("polls").select("created_at, votes_count, category_id, categories(name)").limit(2000),
+    supabase.from("profiles").select("created_at").order("created_at", { ascending: false }).limit(5000),
+  ]);
+
+  const votes = votesRes.data ?? [];
+  const polls = pollsRes.data ?? [];
+  const profiles = profilesRes.data ?? [];
+
+  // Daily series for the last 30 days (filled with zeros so gaps are visible)
+  const votesByDay = new Map<string, number>();
+  for (const v of votes) votesByDay.set(dayKey(v.created_at), (votesByDay.get(dayKey(v.created_at)) ?? 0) + 1);
+
+  const signupsByDay = new Map<string, number>();
+  for (const p of profiles) signupsByDay.set(dayKey(p.created_at), (signupsByDay.get(dayKey(p.created_at)) ?? 0) + 1);
+
+  const dailySeries: DailyVotes[] = [];
+  const signupSeries: DailyVotes[] = [];
+  const today = new Date();
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(today);
+    d.setUTCDate(d.getUTCDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    dailySeries.push({ date: labelDay(key), votes: votesByDay.get(key) ?? 0 });
+    signupSeries.push({ date: labelDay(key), votes: signupsByDay.get(key) ?? 0 });
+  }
+
+  // Monthly rollup, last 6 months
+  const pollsByMonth = new Map<string, number>();
+  const votesByMonth = new Map<string, number>();
+  for (const p of polls) {
+    const key = dayKey(p.created_at).slice(0, 7);
+    pollsByMonth.set(key, (pollsByMonth.get(key) ?? 0) + 1);
+    votesByMonth.set(key, (votesByMonth.get(key) ?? 0) + (p.votes_count ?? 0));
+  }
+  const monthly: MonthlyRow[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(today.getUTCFullYear(), today.getUTCMonth() - i, 1);
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    monthly.push({
+      month: labelMonth(key),
+      polls: pollsByMonth.get(key) ?? 0,
+      votes: votesByMonth.get(key) ?? 0,
+    });
+  }
+
+  // Category distribution
+  const catCounts = new Map<string, number>();
+  for (const p of polls) {
+    const cat = p.categories as unknown as { name: string } | null;
+    const name = cat?.name ?? "Uncategorised";
+    catCounts.set(name, (catCounts.get(name) ?? 0) + 1);
+  }
+  const categorySlices: CategorySlice[] = [...catCounts.entries()]
+    .map(([name, polls]) => ({ name, polls }))
+    .sort((a, b) => b.polls - a.polls)
+    .slice(0, 8);
+
+  // Key metrics
+  const totalVotes = polls.reduce((s, p) => s + (p.votes_count ?? 0), 0);
+  const totalPolls = polls.length;
+  const totalUsers = profiles.length;
+  const votedPolls = polls.filter((p) => (p.votes_count ?? 0) > 0).length;
+  const avgTurnout = totalPolls > 0 ? Math.round((votedPolls / totalPolls) * 100) : 0;
+  const topCategory = categorySlices[0]?.name ?? "—";
+
+  // Peak weekday by votes
+  const weekdayVotes = new Map<string, number>();
+  for (const v of votes) {
+    const day = new Date(v.created_at).toLocaleDateString("en-GB", { weekday: "long" });
+    weekdayVotes.set(day, (weekdayVotes.get(day) ?? 0) + 1);
+  }
+  const peakDay =
+    [...weekdayVotes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "—";
+
+  const keyMetrics = [
+    { label: "Total Votes", value: formatNumber(totalVotes), icon: Activity, color: "bg-primary/10 text-primary" },
+    { label: "Avg Turnout", value: `${avgTurnout}%`, icon: TrendingUp, color: "bg-secondary/10 text-secondary" },
+    { label: "Top Category", value: topCategory, icon: Trophy, color: "bg-amber-100 text-amber-700" },
+    { label: "Peak Day", value: peakDay, icon: Calendar, color: "bg-rose-100 text-rose-700" },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Page header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Analytics
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Track engagement, voting trends, and platform performance.
-          </p>
-        </div>
-
-        {/* Date range selector (visual only) */}
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-1">
-          {dateRanges.map((range, i) => (
-            <button
-              key={range}
-              type="button"
-              aria-pressed={i === 1}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                i === 1
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
-            >
-              {range}
-            </button>
-          ))}
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Analytics</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {formatNumber(totalVotes)} votes · {formatNumber(totalPolls)} polls · {formatNumber(totalUsers)} users — live platform data.
+        </p>
       </div>
 
-      {/* Key metrics row */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {keyMetrics.map((metric) => {
           const Icon = metric.icon;
@@ -139,7 +143,7 @@ export default function AnalyticsPage() {
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm text-muted-foreground">{metric.label}</p>
-                  <p className="mt-0.5 text-2xl font-bold tracking-tight text-foreground">
+                  <p className="mt-0.5 truncate text-2xl font-bold tracking-tight text-foreground">
                     {metric.value}
                   </p>
                 </div>
@@ -149,219 +153,14 @@ export default function AnalyticsPage() {
         })}
       </div>
 
-      {/* LineChart: votes over time */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Votes Over Time</CardTitle>
-          <CardDescription>Daily vote count for the selected period</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="h-80 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={trendData}
-                margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="hsl(var(--color-border))"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="time"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 12, fill: "hsl(var(--color-muted-foreground))" }}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 12, fill: "hsl(var(--color-muted-foreground))" }}
-                />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(v) => [formatNumber(Number(v)), "Votes"]}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="value"
-                  stroke="hsl(var(--color-chart-1))"
-                  strokeWidth={2.5}
-                  dot={{ r: 4, fill: "hsl(var(--color-chart-1))" }}
-                  activeDot={{ r: 6 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </CardContent>
-      </Card>
+      <VotesOverTimeChart data={dailySeries} />
 
-      {/* PieChart + BarChart row */}
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* PieChart: category distribution */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Category Distribution</CardTitle>
-            <CardDescription>Share of polls by category</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-80 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={categoryDistributionData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={100}
-                    innerRadius={50}
-                    paddingAngle={2}
-                  >
-                    {categoryDistributionData.map((_, i) => (
-                      <Cell
-                        key={i}
-                        fill={chartColors[i % chartColors.length]}
-                      />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={tooltipStyle}
-                    formatter={(v, n) => [formatNumber(Number(v)), String(n)]}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            {/* Legend */}
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {categoryDistributionData.map((entry, i) => (
-                <div
-                  key={entry.name}
-                  className="flex items-center gap-2 text-xs text-muted-foreground"
-                >
-                  <span
-                    className="h-3 w-3 shrink-0 rounded-full"
-                    style={{ backgroundColor: chartColors[i % chartColors.length] }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{entry.name}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* BarChart: monthly growth comparison */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Monthly Growth Comparison</CardTitle>
-            <CardDescription>Polls vs votes by month</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-80 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={monthlyGrowthData}
-                  margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke="hsl(var(--color-border))"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="month"
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fontSize: 12, fill: "hsl(var(--color-muted-foreground))" }}
-                  />
-                  <YAxis
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fontSize: 12, fill: "hsl(var(--color-muted-foreground))" }}
-                  />
-                  <Tooltip
-                    cursor={{ fill: "hsl(var(--color-muted))", opacity: 0.4 }}
-                    contentStyle={tooltipStyle}
-                  />
-                  <Bar
-                    dataKey="polls"
-                    fill="hsl(var(--color-chart-1))"
-                    radius={[6, 6, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="votes"
-                    fill="hsl(var(--color-chart-2))"
-                    radius={[6, 6, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
+        <CategoryDistributionChart data={categorySlices} />
+        <MonthlyGrowthChart data={monthly} />
       </div>
 
-      {/* AreaChart: user engagement trend */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">User Engagement Trend</CardTitle>
-          <CardDescription>
-            Average engagement rate over the past week
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="h-80 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={engagementData}
-                margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient id="engagementGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="5%"
-                      stopColor="hsl(var(--color-chart-5))"
-                      stopOpacity={0.3}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor="hsl(var(--color-chart-5))"
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="hsl(var(--color-border))"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="time"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 12, fill: "hsl(var(--color-muted-foreground))" }}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 12, fill: "hsl(var(--color-muted-foreground))" }}
-                />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(v) => [`${v}%`, "Engagement"]}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="engagement"
-                  stroke="hsl(var(--color-chart-5))"
-                  strokeWidth={2.5}
-                  fill="url(#engagementGradient)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </CardContent>
-      </Card>
+      <SignupsChart data={signupSeries} />
     </div>
   );
 }
