@@ -1,4 +1,5 @@
 import { Flame, ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { getPolls } from "@/lib/polls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,10 +23,10 @@ export async function TrendingPolls() {
           </h2>
         </div>
         <Button asChild variant="outline" className="gap-2 rounded-full">
-          <a href="/polls">
+          <Link href="/polls">
             View all polls
             <ArrowRight className="h-4 w-4" />
-          </a>
+          </Link>
         </Button>
       </div>
 

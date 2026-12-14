@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResultsShareButton } from "./share-button";
-import { PollResultsChart } from "./results-chart";
+
+export const dynamic = "force-dynamic";
 
 export default async function PollResultsPage({
   params,
@@ -96,12 +97,6 @@ export default async function PollResultsPage({
             </Card>
           )}
 
-          <Card className="mt-6">
-            <CardContent className="p-5 sm:p-6">
-              <PollResultsChart options={options} />
-            </CardContent>
-          </Card>
-
           {/* Breakdown */}
           <Card className="mt-6">
             <CardHeader>
@@ -131,8 +126,11 @@ export default async function PollResultsPage({
                           style={{ width: `${pct}%`, backgroundColor: option.color }}
                         />
                         <div className="relative flex items-center justify-between gap-3">
-                          <span className="flex min-w-0 items-center gap-2.5">
-                            {option.image_url ? <img src={option.image_url} alt={option.label} className="h-10 w-10 rounded-full object-cover" /> : <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: option.color }} />}
+                          <span className="flex items-center gap-2.5">
+                            <span
+                              className="h-3 w-3 rounded-full"
+                              style={{ backgroundColor: option.color }}
+                            />
                             <span className="text-sm font-medium text-foreground">
                               {option.label}
                             </span>

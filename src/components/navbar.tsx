@@ -13,7 +13,6 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { navCategories } from "@/lib/data";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -28,6 +27,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 const VISIBLE_COUNT = 4;
+
+// Static nav labels; category links point at the polls list filtered client-side.
+const NAV_LINKS = [
+  { label: "Home", href: "/" },
+  { label: "Polls", href: "/polls" },
+  { label: "Results", href: "/#live-results" },
+  { label: "About", href: "/#about" },
+];
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -50,8 +57,8 @@ export function Navbar() {
     };
   }, [mobileOpen]);
 
-  const visibleLinks = navCategories.slice(0, VISIBLE_COUNT);
-  const moreLinks = navCategories.slice(VISIBLE_COUNT);
+  const visibleLinks = NAV_LINKS.slice(0, VISIBLE_COUNT);
+  const moreLinks = NAV_LINKS.slice(VISIBLE_COUNT);
 
   return (
     <header
@@ -216,7 +223,7 @@ export function Navbar() {
 
             {/* Mobile nav links */}
             <nav className="grid gap-1">
-              {navCategories.map((item) => (
+              {NAV_LINKS.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}

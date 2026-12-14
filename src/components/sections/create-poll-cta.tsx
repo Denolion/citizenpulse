@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Check, ArrowRight, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +16,6 @@ export function CreatePollCta() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-secondary px-6 py-12 sm:px-12 lg:px-16">
-        {/* Decorative blobs */}
         <div
           className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl"
           aria-hidden="true"
@@ -24,7 +24,6 @@ export function CreatePollCta() {
           className="pointer-events-none absolute -bottom-32 -right-16 h-80 w-80 rounded-full bg-white/10 blur-3xl"
           aria-hidden="true"
         />
-        {/* Dot pattern overlay */}
         <div
           className="pointer-events-none absolute inset-0 opacity-20"
           style={{
@@ -36,7 +35,6 @@ export function CreatePollCta() {
         />
 
         <div className="relative flex flex-col items-start gap-8 lg:flex-row lg:items-center lg:justify-between">
-          {/* Left: copy */}
           <div className="max-w-xl">
             <Badge className="mb-4 gap-1.5 bg-white/15 text-white">
               <Building2 className="h-3.5 w-3.5" />
@@ -51,7 +49,6 @@ export function CreatePollCta() {
               brand strategy.
             </p>
 
-            {/* Feature checklist */}
             <ul className="mt-6 grid gap-3 sm:grid-cols-2">
               {FEATURES.map((feature) => (
                 <li
@@ -67,21 +64,24 @@ export function CreatePollCta() {
             </ul>
           </div>
 
-          {/* Right: CTAs */}
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row lg:flex-col">
             <Button
+              asChild
               size="lg"
               className="gap-2 bg-white text-primary hover:bg-white/90"
             >
-              Create a Poll
-              <ArrowRight className="h-4 w-4" />
+              <Link href="/signup">
+                Create a Poll
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </Button>
             <Button
+              asChild
               size="lg"
               variant="ghost"
               className="gap-2 text-white hover:bg-white/10 hover:text-white"
             >
-              Learn more
+              <Link href="/polls">Browse polls</Link>
             </Button>
           </div>
         </div>
