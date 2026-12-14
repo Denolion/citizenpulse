@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   Bell,
@@ -13,13 +13,10 @@ import {
   Menu,
   Search,
   Settings,
-  UserPlus,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
-import { createClient } from "@/lib/supabase/browser";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -119,21 +116,35 @@ export default function DashboardLayout({
 
           {/* Right-side actions */}
           <div className="ml-auto flex items-center gap-2">
-            <Button variant="ghost" size="sm" className="hidden gap-1.5 sm:inline-flex">
-              <UserPlus className="h-4 w-4" />
-              Invite
-            </Button>
+            <span className="hidden text-right sm:block">
+              <span className="block text-sm font-medium leading-tight text-foreground">
+                {profile?.full_name || "My account"}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {user?.email ?? ""}
+              </span>
+            </span>
             <Link
-              href="/dashboard"
+              href="/dashboard/settings"
               className="flex items-center gap-2 rounded-lg p-1 transition-colors hover:bg-muted"
-              aria-label="View profile"
+              aria-label="Profile settings"
             >
               <Avatar className="h-9 w-9 border border-border">
                 <AvatarFallback className="bg-gradient-to-br from-primary to-secondary text-sm font-semibold text-white">
-                  AO
+                  {initials}
                 </AvatarFallback>
               </Avatar>
             </Link>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSignOut}
+              className="gap-1.5"
+              aria-label="Log out"
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden sm:inline">Log out</span>
+            </Button>
           </div>
         </nav>
       </header>
@@ -171,13 +182,14 @@ export default function DashboardLayout({
             </ul>
 
             <div className="mt-auto">
-              <Link
-                href="/"
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <LogOut className="h-5 w-5 shrink-0" />
-                <span>Back to site</span>
-              </Link>
+                <span>Log out</span>
+              </button>
             </div>
           </nav>
         </aside>
@@ -233,14 +245,17 @@ export default function DashboardLayout({
               </ul>
 
               <div className="mt-auto border-t border-border pt-2">
-                <Link
-                  href="/"
-                  onClick={closeMobile}
-                  className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMobile();
+                    handleSignOut();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
                   <LogOut className="h-5 w-5 shrink-0" />
-                  <span>Back to site</span>
-                </Link>
+                  <span>Log out</span>
+                </button>
               </div>
             </nav>
           </div>

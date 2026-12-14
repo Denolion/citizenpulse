@@ -42,7 +42,6 @@ export function PollCard({ poll }: { poll: PollData }) {
           "hover:-translate-y-1 hover:shadow-premium-lg"
         )}
       >
-        {poll.cover_image_url && <img src={poll.cover_image_url} alt="" className="aspect-video w-full object-cover" />}
         <div className="flex items-center justify-between gap-2 p-5 pb-3">
           <div className="flex items-center gap-2">
             <span className="text-xl leading-none" aria-hidden="true">
@@ -94,7 +93,12 @@ export function PollCard({ poll }: { poll: PollData }) {
                   />
                   <div className="relative flex items-center justify-between gap-3 text-sm font-medium">
                     <span className="flex items-center gap-2">
-                      {option.image_url ? <img src={option.image_url} alt={option.label} className="h-7 w-7 shrink-0 rounded-full object-cover" /> : <span className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ backgroundColor: option.color }}>{String.fromCharCode(65 + index)}</span>}
+                      <span
+                        className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                        style={{ backgroundColor: option.color }}
+                      >
+                        {String.fromCharCode(65 + index)}
+                      </span>
                       <span className="text-foreground">{option.label}</span>
                       {isLeading && option.percentage > 0 && (
                         <span className="ml-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">
